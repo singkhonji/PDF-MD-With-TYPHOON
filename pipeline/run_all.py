@@ -2,6 +2,7 @@
 """Orchestrator: run the whole PDF→MD pipeline for one project.
 
   phase 1  build_ocr        OCR every page (Typhoon 1.5 default mode)
+  phase 1.5 auto_fix_cache  auto-fix HTML entities + Latin-before-Thai misreads
   phase 2  rebuild_docs     merge OCR cache into <base>.md
   phase 3a qa_formulas      formula QA (KaTeX render-back)
   phase 3b qa_audit         structure / numeric / garbage / repetition QA
@@ -56,6 +57,7 @@ def main():
 
     if run("build_ocr.py", proj_dir) != 0:
         sys.exit("build_ocr reported failed pages — re-run to resume, then continue.")
+    run("auto_fix_cache.py", proj_dir)
     run("rebuild_docs.py", proj_dir)
     run("qa_formulas.py", proj_dir)
     run("qa_audit.py", proj_dir)

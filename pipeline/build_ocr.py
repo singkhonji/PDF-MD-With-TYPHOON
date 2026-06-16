@@ -35,16 +35,26 @@ def throttle():
         _last[0] = time.time()
 
 
+def page_source(pg):
+    """Return (path, page_num) for the OCR call. Prefer pre-rendered image over PDF+Poppler."""
+    for ext in (".png", ".webp"):
+        img = proj.images / f"page-{pg:03d}{ext}"
+        if img.exists():
+            return str(img), 1
+    return str(proj.pdf), pg
+
+
 def ocr_page(pg, tries=4):
     out = proj.cache_page(pg)
     if out.exists() and out.stat().st_size > 0:
         return pg, "cached", 0.0
+    src, pnum = page_source(pg)
     last = None
     for attempt in range(tries):
         throttle()
         t0 = time.time()
         try:
-            md = ocr_document(str(proj.pdf), task_type="default", page_num=pg,
+            md = ocr_document(src, task_type="default", page_num=pnum,
                               api_key=KEY, model="typhoon-ocr")
             out.write_text(md, encoding="utf-8")
             return pg, "ok", time.time() - t0
@@ -55,7 +65,7 @@ def ocr_page(pg, tries=4):
         time.sleep(2.0 * (attempt + 1))  # backoff (also covers 429)
     try:  # fallback: structure mode once
         throttle()
-        md = ocr_document(str(proj.pdf), task_type="structure", page_num=pg,
+        md = ocr_document(src, task_type="structure", page_num=pnum,
                           api_key=KEY, model="typhoon-ocr")
         out.write_text(md, encoding="utf-8")
         return pg, "ok(structure-fallback)", 0.0

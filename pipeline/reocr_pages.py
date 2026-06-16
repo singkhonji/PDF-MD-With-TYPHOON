@@ -16,10 +16,20 @@ from typhoon_ocr import ocr_document
 from common import Project, get_api_key
 
 
-def robust(pdf, pg, task, key, tries=4):
+def page_source(proj, pg):
+    """Return (path, page_num) — prefer pre-rendered image over PDF+Poppler."""
+    for ext in (".png", ".webp"):
+        img = proj.images / f"page-{pg:03d}{ext}"
+        if img.exists():
+            return str(img), 1
+    return str(proj.pdf), pg
+
+
+def robust(proj, pg, task, key, tries=4):
+    src, pnum = page_source(proj, pg)
     for _ in range(tries):
         try:
-            return ocr_document(pdf, task_type=task, page_num=pg, api_key=key, model="typhoon-ocr")
+            return ocr_document(src, task_type=task, page_num=pnum, api_key=key, model="typhoon-ocr")
         except Exception:
             time.sleep(2)
     return None
@@ -35,13 +45,12 @@ def main():
 
     proj = Project(a.project)
     key = get_api_key()
-    pdf = str(proj.pdf)
     pages = [int(x) for x in a.pages.split(",") if x.strip()]
 
     for pg in pages:
         cf = proj.cache_page(pg)
         old = cf.read_text(encoding="utf-8") if cf.exists() else ""
-        md = robust(pdf, pg, a.mode, key)
+        md = robust(proj, pg, a.mode, key)
         if md and (a.force or len(md) > len(old) * 0.9):
             if old:
                 (proj.cache / f"p{pg:03d}.prev.bak").write_text(old, encoding="utf-8")
