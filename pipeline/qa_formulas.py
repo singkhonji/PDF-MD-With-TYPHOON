@@ -6,7 +6,8 @@ stray `}}` or an unescaped `%`), (2) heuristic numeric-risk flags (comma-decimal
 like `12,5`, unbalanced braces). Writes formula_qa_report.md listing flagged
 formulas with page + image link so each can be checked against the page render.
 
-Requires Node + katex (npm install). usage: python pipeline/qa_formulas.py projects/<name>
+Requires Node + katex (npm install).
+usage: python pipeline/qa_formulas.py "output/<doc>"   # doc folder under output/
 """
 import re
 import json
@@ -42,7 +43,7 @@ items = [{"id": i, "tex": f[2], "display": f[1] == "display"} for i, f in enumer
 katex_fail = {}
 try:
     p = subprocess.run(["node", str(VALIDATOR)], input=json.dumps(items),
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", timeout=120)
     for f in json.loads(p.stdout or "[]"):
         katex_fail[f["id"]] = f["error"]
 except Exception as e:
@@ -73,14 +74,14 @@ lines = [
     f"- formulas detected: **{len(formulas)}** across **{n_pages}** pages",
     f"- KaTeX render-back failures: **{len(katex_fail)}**",
     f"- total flagged (render or numeric-risk): **{len(rows)}**", "",
-    "> Check each flagged formula against the authoritative page image `images/page-NNN.png`.",
+    "> Check each flagged formula against the authoritative page image `images/page-NNN.webp`.",
     "> KaTeX fail = invalid syntax (likely OCR slip). numeric flag = check coefficient/decimal.", "",
     "| page | image | kind | formula | issue |",
     "| --- | --- | --- | --- | --- |",
 ]
 for pg, kind, tex, reason in sorted(rows):
     safe = tex.replace("|", "\\|").replace("\n", " ")[:120]
-    lines.append(f"| {pg} | [img](images/page-{pg:03d}.png) | {kind} | `{safe}` | {reason} |")
+    lines.append(f"| {pg} | [img](images/page-{pg:03d}.webp) | {kind} | `{safe}` | {reason} |")
 
 REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"formulas={len(formulas)} pages_with_formulas={n_pages} "

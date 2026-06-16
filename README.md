@@ -15,14 +15,13 @@ It combines two things:
 
 ## What you get per document
 ```
-projects/<name>/output/
-├── document.md            # merged Markdown: PDFX structure + Typhoon OCR body
-├── images/                # full-page renders (authoritative for formulas/figures)
-├── formula_qa_report.md   # every flagged LaTeX formula + page image link
-└── qa_audit_report.md     # 9-category structural/numeric QA
+output/<doc>/              # exactly 3 artifact types
+├── images/                # page-001.webp … (compressed page renders, AI reference)
+├── <base>.md              # merged Markdown knowledge base
+└── README.md              # metadata + embedded formula/audit QA (no standalone reports)
 ```
-Every page keeps `<!-- page N -->`, `![Page N](images/page-NNN.png)`, and a
-`> source: <pdf> p.N` line so the PDF stays citable.
+Every page keeps `<!-- page N -->`, `![Page N](images/page-NNN.webp)`, and a
+`<!-- ref: pdf_page=N ... -->` line so the source PDF stays citable.
 
 ## Setup
 ```bash
@@ -35,28 +34,29 @@ cp .env.example .env                     # then put your TYPHOON_OCR_API_KEY in 
 Get a key at <https://opentyphoon.ai>.
 
 ## Run
-Lay out a project, then run the whole pipeline:
+Flat, repo-root layout — source PDFs share one `input/`, each document gets one
+`output/<doc>/` folder (and a sibling `cache/<doc>/`). `<base>` = `<doc>` minus any
+leading `NNN ` prefix, and matches the PDF stem.
 ```
-projects/<name>/
-├── input/source.pdf       # the PDF
-└── pdfx/
-    ├── skeleton.md        # PDFX Markdown (frontmatter + <!-- page N --> anchors)
-    └── images/            # page-001.png … (one full-page render per page)
+input/<base>.pdf                 # the source PDF
+output/<doc>/                    # e.g. output/002 High_Voltage_Engineering/
+└── images/                      # page renders (PNG or WebP; finalize converts to WebP)
+cache/<doc>/                     # per-page OCR (created by the pipeline)
 ```
 ```bash
-python pipeline/run_all.py projects/<name> --auto-remediate
+python pipeline/run_all.py "output/<doc>" --auto-remediate
 ```
 `--auto-remediate` re-OCRs any page flagged for truncation or table-loops in
-**structure mode** (which recovers dense tables), then re-merges and re-runs QA.
+**structure mode** (which recovers dense tables), re-merges + re-runs QA, then finalizes.
 
 ### Or run phases individually
 ```bash
-python pipeline/build_ocr.py      projects/<name>   # 1. OCR all pages (resumable)
-python pipeline/merge_pipeline.py projects/<name>   # 2. merge into PDFX skeleton
-python pipeline/qa_formulas.py    projects/<name>   # 3a. formula QA (KaTeX)
-python pipeline/qa_audit.py       projects/<name>   # 3b. structural/numeric QA
-# fix a few bad pages by hand if needed:
-python pipeline/reocr_pages.py    projects/<name> 40,88,108 --mode structure
+python pipeline/build_ocr.py       "output/<doc>"   # 1. OCR all pages (resumable)
+python pipeline/rebuild_docs.py    "output/<doc>"   # 2. merge OCR cache into <base>.md
+python pipeline/qa_formulas.py     "output/<doc>"   # 3a. formula QA (KaTeX)
+python pipeline/qa_audit.py        "output/<doc>"   # 3b. structural/numeric QA
+python pipeline/reocr_pages.py     "output/<doc>" 40,88,108 --mode structure  # fix bad pages
+python pipeline/finalize_output.py "output/<doc>"   # 4. images→webp + embed QA into README
 ```
 
 ## Performance & cost (hosted API)
@@ -82,7 +82,11 @@ and why this hybrid was chosen.
 
 ## Layout
 ```
-pipeline/   reusable engine (generic — takes a project dir)
+pipeline/   reusable engine — every script takes an "output/<doc>" ref
+input/      source PDFs (gitignored — large)
+cache/      per-page OCR, cache/<doc>/ (gitignored, regenerable)
+output/     deliverables, output/<doc>/ = images/ + <base>.md + README.md (tracked)
 docs/       method + QA reference
-projects/   per-document working dirs (data gitignored; only output .md + QA reports tracked)
 ```
+A document is identified by its `output/<doc>/` folder. Source PDFs and the OCR cache
+are gitignored; the per-doc `images/` (WebP), `<base>.md`, and `README.md` are tracked.

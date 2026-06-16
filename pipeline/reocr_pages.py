@@ -4,7 +4,8 @@ pages; structure mode usually recovers tables and long text). Backs up the old
 cache file to p<NNN>.<oldmode>.bak and overwrites only if the new output is
 meaningfully larger (so a worse result never replaces a good one).
 
-usage: python pipeline/reocr_pages.py projects/<name> 40,88,108 [--mode structure]
+usage: python pipeline/reocr_pages.py "output/<doc>" 40,88,108 [--mode structure]
+       ("output/<doc>" = the doc folder under output/)
 """
 import sys
 import time

@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
 """Orchestrator: run the whole PDF→MD pipeline for one project.
 
-  phase 1  build_ocr      OCR every page (Typhoon 1.5 default mode)
-  phase 2  merge          merge OCR into the PDFX skeleton
-  phase 3a qa_formulas    formula QA (KaTeX render-back)
-  phase 3b qa_audit       structure / numeric / garbage / repetition QA
+  phase 1  build_ocr        OCR every page (Typhoon 1.5 default mode)
+  phase 2  rebuild_docs     merge OCR cache into <base>.md
+  phase 3a qa_formulas      formula QA (KaTeX render-back)
+  phase 3b qa_audit         structure / numeric / garbage / repetition QA
+  phase 4  finalize_output  images->webp, embed QA into README (3-artifact output)
 
 With --auto-remediate, pages flagged for truncation or table-loops are
-re-OCR'd once in structure mode, then merge + QA re-run (the validated recipe).
+re-OCR'd once in structure mode, then rebuild + QA re-run (the validated recipe)
+before the finalize step.
 
-usage: python pipeline/run_all.py projects/<name> [--auto-remediate]
+usage: python pipeline/run_all.py <output-doc> [--auto-remediate]
+       (<output-doc> = the doc folder under output/, e.g. "output/002 High_Voltage_Engineering")
 """
 import sys
 import re
 import subprocess
 import argparse
 import pathlib
+
+from common import Project
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -47,26 +52,31 @@ def main():
                     help="re-OCR truncation/loop pages in structure mode, then re-merge + re-QA")
     a = ap.parse_args()
     proj_dir = a.project
+    proj = Project(proj_dir)
 
     if run("build_ocr.py", proj_dir) != 0:
         sys.exit("build_ocr reported failed pages — re-run to resume, then continue.")
-    run("merge_pipeline.py", proj_dir)
+    run("rebuild_docs.py", proj_dir)
     run("qa_formulas.py", proj_dir)
     run("qa_audit.py", proj_dir)
 
     if a.auto_remediate:
-        report = pathlib.Path(proj_dir) / "output" / "qa_audit_report.md"
+        report = proj.output / "qa_audit_report.md"
         pages = flagged_pages(report)
         if pages:
             print(f"\n>>> auto-remediate: re-OCR {pages} in structure mode")
             run("reocr_pages.py", proj_dir, ",".join(map(str, pages)), "--mode", "structure")
-            run("merge_pipeline.py", proj_dir)
+            run("rebuild_docs.py", proj_dir)
             run("qa_formulas.py", proj_dir)
             run("qa_audit.py", proj_dir)
         else:
             print("\n>>> auto-remediate: no truncation/loop pages flagged")
 
-    print(f"\nDONE → {proj_dir}/output/  (document.md + formula_qa_report.md + qa_audit_report.md)")
+    # phase 4: collapse to the 3-artifact output (must run last — it consumes the
+    # standalone QA reports by embedding them into README).
+    run("finalize_output.py", proj_dir)
+
+    print(f"\nDONE → {proj.output}  (images/*.webp + {proj.base}.md + README.md)")
 
 
 if __name__ == "__main__":

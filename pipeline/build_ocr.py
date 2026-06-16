@@ -4,7 +4,7 @@
 Idempotent: skips pages already in <project>/cache/. Concurrency=2, rate-limited
 under the hosted 20 req/min cap, retry + structure-mode fallback per page.
 
-usage: python pipeline/build_ocr.py projects/<name>
+usage: python pipeline/build_ocr.py "output/<doc>"   # doc folder under output/
 """
 import time
 import json

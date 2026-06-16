@@ -16,10 +16,19 @@ package-lock.json
 # --- os ---
 .DS_Store
 
-# --- per-project data: heavy / regenerable ---
-# keep only output/document.md + output/*qa*.md (the deliverable + reports)
-projects/*/input/
-projects/*/pdfx/
+# --- flat layout: tracked vs regenerable ---
+# tracked:    output/<doc>/images/*.webp (ground truth), output/<doc>/<base>.md,
+#             output/<doc>/README.md (metadata + embedded QA)
+# gitignored: source PDFs (large), per-page OCR cache, backups, packages
+input/*.pdf
+cache/
+output/**/*.prev.bak
+
+# --- legacy projects/<slug>/ wrapper (kept for any not-yet-migrated docs) ---
+projects/*/input/*.pdf
 projects/*/cache/
 projects/*/output/images/
 projects/*/output/*.prev.bak
+
+# --- generated packages (no longer produced) ---
+*.zip

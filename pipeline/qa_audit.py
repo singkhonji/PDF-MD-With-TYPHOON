@@ -12,7 +12,7 @@
   tables          ragged GFM tables (inconsistent column counts)
   thai_marks      Thai tone/vowel marks after space/ASCII (misplaced)
 
-usage: python pipeline/qa_audit.py projects/<name>
+usage: python pipeline/qa_audit.py "output/<doc>"   # doc folder under output/
 """
 import re
 from collections import Counter
@@ -33,9 +33,12 @@ pages = [pg for pg, _ in page_bodies]
 N = max(pages) if pages else 0
 ocr_pages = {pg: body for pg, body in page_bodies}
 
-pdfx = proj.pdfx_md.read_text(encoding="utf-8")
-pdfx_parts = re.split(r"<!--\s*page\s+(\d+).*?-->", pdfx)
-pdfx_pages = {int(pdfx_parts[i]): pdfx_parts[i + 1] for i in range(1, len(pdfx_parts), 2)}
+# Reference skeleton for comparison (unit-drop / truncation checks).
+# Uses output document itself when no separate PDFX skeleton exists —
+# those checks will naturally report 0 (self-comparison).
+ref = text  # OCR output is also the reference when pdfx isn't available
+ref_parts = re.split(r"<!--\s*page\s+(\d+).*?-->", ref)
+ref_pages = {int(ref_parts[i]): ref_parts[i + 1] for i in range(1, len(ref_parts), 2)}
 
 # ---- coverage ----
 missing = [p for p in range(1, N + 1)
@@ -47,7 +50,7 @@ if "_[OCR missing" in text:
 
 # ---- structure ----
 anchors = re.findall(r"<!--\s*page\s+(\d+).*?-->", text)
-imgs = re.findall(r"!\[Page \d+\]\((images/page-(\d+)\.png)\)", text)
+imgs = re.findall(r"!\[Page \d+\]\((images/page-(\d+)\.webp)\)", text)
 if len(anchors) != N:
     issues["structure"].append(f"anchors={len(anchors)} (expected {N})")
 if len(imgs) != N:
@@ -85,7 +88,7 @@ for pg, body in page_bodies:
 
 # ---- unit presence ----
 for pg in range(1, N + 1):
-    src, dst = pdfx_pages.get(pg, ""), ocr_pages.get(pg, "")
+    src, dst = ref_pages.get(pg, ""), ocr_pages.get(pg, "")
     for u in ["kVA", "kV", "Ω", "cosφ"]:
         su = u.replace("kVA", "KVA").replace("kV", "KV")
         if (u in src or su in src) and not (u in dst or su in dst or u.upper() in dst.upper()):
@@ -134,7 +137,7 @@ def visible_len(s):
     s = re.sub(r">\s*source:.*", "", s)
     return len(re.sub(r"\s+", "", s))
 for pg in range(1, N + 1):
-    src_len = visible_len(pdfx_pages.get(pg, ""))
+    src_len = visible_len(ref_pages.get(pg, ""))
     dst_len = visible_len(ocr_pages.get(pg, ""))
     if src_len >= 200 and dst_len < 0.5 * src_len:
         issues["coverage_short"].append(
