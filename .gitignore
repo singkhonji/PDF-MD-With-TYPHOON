@@ -1,0 +1,25 @@
+# --- secrets (NEVER commit) ---
+.env
+api_key.env
+*.key
+
+# --- python ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# --- node ---
+node_modules/
+package-lock.json
+
+# --- os ---
+.DS_Store
+
+# --- per-project data: heavy / regenerable ---
+# keep only output/document.md + output/*qa*.md (the deliverable + reports)
+projects/*/input/
+projects/*/pdfx/
+projects/*/cache/
+projects/*/output/images/
+projects/*/output/*.prev.bak

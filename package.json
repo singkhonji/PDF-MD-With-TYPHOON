@@ -1,0 +1,9 @@
+{
+  "name": "pdf-md-with-typhoon-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KaTeX render-back helper for formula-fidelity QA",
+  "dependencies": {
+    "katex": "^0.16"
+  }
+}

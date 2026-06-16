@@ -1,0 +1,2 @@
+typhoon-ocr>=0.4
+pymupdf>=1.26
